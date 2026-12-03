@@ -1,0 +1,90 @@
+{% extends 'base.html' %}
+{% block title %}{{ site_name }} · {{ _('Billets de concert', 'Concert tickets') }}{% endblock %}
+{% block body %}
+<section class="hero">
+  <div class="wrap">
+    <div class="hero-text">
+      <span class="eyebrow">{{ _('Billetterie de concerts en ligne', 'Online concert ticketing') }}</span>
+      <h1>{{ _('Des billets de concert sûrs, où que tu sois.', 'Safe concert tickets, wherever you are.') }}</h1>
+      <p class="lead">{{ _('Paie avec Orange Money. Ton billet arrive avec un code QR unique, valable pour une seule entrée.', 'Pay with Orange Money. Your ticket comes with a unique QR code, valid for a single entry.') }}</p>
+      <div class="row">
+        <a class="btn btn-gold" href="#concerts">{{ _('Voir les concerts', 'See concerts') }}</a>
+        <a class="btn btn-ghost-light" href="#comment">{{ _('Comment ça marche', 'How it works') }}</a>
+      </div>
+    </div>
+    <div class="ticket" aria-hidden="true">
+      <div class="ticket-top">
+        <span class="label-caps">{{ _('Billet · exemple', 'Ticket · sample') }}</span>
+        <h3>{{ _('Nom du concert', 'Concert name') }}</h3>
+        <span class="muted">{{ _('Ville · date · heure', 'City · date · time') }}</span>
+      </div>
+      <div class="ticket-cut"></div>
+      <div class="ticket-bottom">
+        <div class="qr-box">{{ sample_qr|safe }}</div>
+        <span class="mono small">SB-DEMO-0000-0000</span>
+        <span class="muted small">{{ _('1 entrée · valable une seule fois', '1 entry · valid once only') }}</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="perks">
+    <div class="perk">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0B4A36" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20v1"/></svg>
+      <div><strong>{{ _('Un code QR unique par billet', 'One unique QR code per ticket') }}</strong><span class="muted">{{ _('Une photo copiée ne passe pas deux fois.', 'A copied photo will not get in twice.') }}</span></div>
+    </div>
+    <div class="perk">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0B4A36" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.500h2"/></svg>
+      <div><strong>{{ _('Paiement par Orange Money', 'Pay with Orange Money') }}</strong><span class="muted">{{ _('Tu envoies le montant, nous confirmons.', 'You send the amount, we confirm.') }}</span></div>
+    </div>
+    <div class="perk">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0B4A36" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>
+      <div><strong>{{ _('Reçu par e-mail ou WhatsApp', 'Sent by e-mail or WhatsApp') }}</strong><span class="muted">{{ _('Ton billet est dans ton téléphone, rien à imprimer.', 'Your ticket lives in your phone, nothing to print.') }}</span></div>
+    </div>
+  </div>
+</div>
+
+<section class="wrap section" id="concerts">
+  <div class="section-head">
+    <h2>{{ _('Prochains concerts', 'Upcoming concerts') }}</h2>
+  </div>
+  {% if cards %}
+  <div class="cards">
+    {% for card in cards %}
+    {% set e = card.event %}
+    <article class="card">
+      <div class="card-art tone-{{ loop.index0 % 4 }}">
+        {% if e.poster %}<img src="{{ url_for('public.uploads', name=e.poster) }}" alt="" loading="lazy">{% else %}<span class="dot"></span>{% endif %}
+        {% set dm = e.starts_at|daymonth %}
+        <div class="date-chip"><b>{{ dm[0] }}</b><span>{{ dm[1] }}</span></div>
+      </div>
+      <div class="card-body">
+        <h3>{{ e.title }}</h3>
+        <p class="muted">{{ e.city }}{% if e.venue %} · {{ e.venue }}{% endif %} · {{ e.starts_at|when }}</p>
+        <div class="card-foot">
+          <strong>{% if card.from_price %}{{ _('Dès', 'From') }} {{ card.from_price|money(e.currency) }}{% endif %}</strong>
+          {% if e.status == 'published' and card.left > 0 %}
+            <a class="btn btn-brand btn-sm" href="{{ url_for('public.event_page', slug=e.slug) }}">{{ _('Acheter', 'Buy') }}</a>
+          {% else %}
+            <span class="pill pill-off">{{ _('Complet', 'Sold out') if e.status == 'published' else _('Vente terminée', 'Sales closed') }}</span>
+          {% endif %}
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="panel"><strong>{{ _('Aucun concert pour le moment.', 'No concerts at the moment.') }}</strong><span class="muted">{{ _('Reviens bientôt : de nouveaux concerts seront annoncés ici.', 'Come back soon: new concerts will be announced here.') }}</span></div>
+  {% endif %}
+</section>
+
+<section class="wrap section" id="comment">
+  <div class="section-head"><h2>{{ _('Comment ça marche', 'How it works') }}</h2></div>
+  <div class="steps">
+    <div class="step"><span class="mono muted">{{ _('Étape 1', 'Step 1') }}</span><h3>{{ _('Choisis ton concert', 'Pick your concert') }}</h3><p class="muted">{{ _('Date, lieu et prix sont affichés avant l\'achat. Tu choisis le nombre de billets.', 'Date, venue and price are shown before you buy. You choose how many tickets.') }}</p></div>
+    <div class="step"><span class="mono muted">{{ _('Étape 2', 'Step 2') }}</span><h3>{{ _('Paie par Orange Money', 'Pay with Orange Money') }}</h3><p class="muted">{{ _('Tu envoies le montant au numéro indiqué, puis tu donnes la référence du paiement. Nous vérifions et confirmons.', 'You send the amount to the number shown, then enter the payment reference. We check and confirm.') }}</p></div>
+    <div class="step"><span class="mono muted">{{ _('Étape 3', 'Step 3') }}</span><h3>{{ _('Présente ton code QR', 'Show your QR code') }}</h3><p class="muted">{{ _('À l\'entrée, un scan valide ton billet. Il ne fonctionne qu\'une seule fois.', 'At the door, one scan validates your ticket. It works only once.') }}</p></div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends 'admin/base.html' %}
+{% set is_admin_page = true %}
+{% set nav = 'concerts' %}
+{% block title %}Commandes · {{ event.title }}{% endblock %}
+{% block content %}
+<div class="section stack">
+  <a class="small" href="{{ url_for('admin.dashboard') }}">← Mes concerts</a>
+  <div class="row between">
+    <div class="stack tight">
+      <h1>Commandes</h1>
+      <p class="muted">{{ event.title }} · {{ event.starts_at|when }}</p>
+    </div>
+    <div class="row">
+      <a class="btn btn-gold btn-sm" href="{{ url_for('admin.direct_sale', event_id=event.id) }}">Vente sur place</a>
+      <a class="btn btn-line btn-sm" href="{{ url_for('admin.export_csv', event_id=event.id) }}">Exporter la liste (CSV)</a>
+    </div>
+  </div>
+
+  <nav class="tabs" aria-label="Filtrer les commandes">
+    <a class="tab" href="{{ url_for('admin.orders', event_id=event.id, filtre='a-verifier') }}"{% if flt == 'a-verifier' %} aria-current="page"{% endif %}>À vérifier ({{ counts.get('pending', 0) }})</a>
+    <a class="tab" href="{{ url_for('admin.orders', event_id=event.id, filtre='payees') }}"{% if flt == 'payees' %} aria-current="page"{% endif %}>Payées ({{ counts.get('paid', 0) }})</a>
+    <a class="tab" href="{{ url_for('admin.orders', event_id=event.id, filtre='autres') }}"{% if flt == 'autres' %} aria-current="page"{% endif %}>Refusées ou expirées ({{ counts.get('rejected', 0) + counts.get('expired', 0) }})</a>
+    <a class="tab" href="{{ url_for('admin.orders', event_id=event.id, filtre='toutes') }}"{% if flt == 'toutes' %} aria-current="page"{% endif %}>Toutes</a>
+  </nav>
+
+  {% if flt == 'a-verifier' %}
+  <div class="notice notice-info">Pour chaque commande : ouvre ton application Orange Money, vérifie que le montant est bien arrivé avec la même référence, puis clique sur <strong>Confirmer le paiement</strong>. Les billets sont créés et envoyés.</div>
+  {% endif %}
+  {% if not smtp_ok %}<div class="notice notice-warn">L'envoi d'e-mails n'est pas configuré. Après chaque confirmation, utilise le bouton <strong>Envoyer par WhatsApp</strong> (onglet « Payées »).</div>{% endif %}
+
+  {% if items %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Commande</th><th>Client</th><th>Billets</th><th>Paiement</th><th>Statut</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for it in items %}{% set o = it.order %}
+      <tr>
+        <td><span class="mono">{{ o.ref }}</span><br><span class="muted small">{{ o.created_at|utc }}</span></td>
+        <td><strong>{{ o.buyer_name }}</strong><br><span class="muted small">{{ o.buyer_phone }}{% if o.buyer_email %}<br>{{ o.buyer_email }}{% endif %}</span></td>
+        <td>{% for l in it.lines %}{{ l.qty }} × {{ l.name }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+        <td>
+          <strong class="num">{{ o.total|money(o.currency) }}</strong><br>
+          {% if o.pay_reference %}<span class="small">Réf. <span class="mono">{{ o.pay_reference }}</span></span>{% if o.pay_phone %}<br><span class="muted small">depuis {{ o.pay_phone }}</span>{% endif %}
+          {% else %}<span class="muted small">Référence pas encore donnée</span>{% endif %}
+        </td>
+        <td>
+          {% if o.status == 'paid' %}<span class="pill pill-ok">Payée</span>
+          {% elif o.status == 'pending' %}<span class="pill pill-warn">{{ 'À vérifier' if o.pay_submitted_at else 'En attente' }}</span>
+          {% elif o.status == 'rejected' %}<span class="pill pill-bad">Refusée</span>
+          {% else %}<span class="pill pill-off">Expirée</span>{% endif %}
+        </td>
+        <td>
+          <div class="actions">
+            {% if o.status in ('pending', 'expired') %}
+            <form class="inline-form" method="post" action="{{ url_for('admin.order_confirm', event_id=event.id, order_id=o.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-brand btn-sm" type="submit" data-confirm="Le paiement de {{ o.total|money(o.currency) }} est bien arrivé avec la référence {{ o.pay_reference or '(aucune)' }} ?">Confirmer le paiement</button></form>
+            <form class="inline-form" method="post" action="{{ url_for('admin.order_reject', event_id=event.id, order_id=o.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link-btn" type="submit" data-confirm="Refuser cette commande ?">Refuser</button></form>
+            {% elif o.status == 'paid' %}
+            {% if it.wa %}<a class="btn btn-gold btn-sm" href="{{ it.wa }}" target="_blank" rel="noopener">Envoyer par WhatsApp</a>{% endif %}
+            <a class="link-btn" href="{{ url_for('public.order_page', token=o.token) }}" target="_blank" rel="noopener">Voir les billets</a>
+            {% if o.buyer_email %}<form class="inline-form" method="post" action="{{ url_for('admin.order_resend', event_id=event.id, order_id=o.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="link-btn" type="submit">{{ 'Renvoyer l\'e-mail' if o.email_sent_at else 'Envoyer l\'e-mail' }}</button></form>{% endif %}
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="panel"><strong>Aucune commande dans cette liste.</strong></div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='admin.js') }}" defer></script>{% endblock %}

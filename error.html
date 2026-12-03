@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}{{ status }} · {{ site_name }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block body %}
+<div class="wrap section stack">
+  <span class="eyebrow">{{ status }}</span>
+  <h1>{{ message_en if locale == 'en' else message_fr }}</h1>
+  <div class="row"><a class="btn btn-brand" href="{{ url_for('public.index') }}">{{ _('Retour à l\'accueil', 'Back to home') }}</a></div>
+</div>
+{% endblock %}

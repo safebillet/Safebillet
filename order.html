@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+{% block title %}{{ _('Ma commande', 'My order') }} {{ order.ref }} · {{ site_name }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block body %}
+<div class="wrap section">
+  <div class="stack">
+    <a href="{{ url_for('public.index') }}" class="small">{{ _('← Tous les concerts', '← All concerts') }}</a>
+    <div class="row between">
+      <div class="stack tight">
+        <span class="label-caps">{{ _('Commande', 'Order') }} <span class="mono">{{ order.ref }}</span></span>
+        <h1>{{ event.title }}</h1>
+        <p class="muted">{{ event.city }}{% if event.venue %} · {{ event.venue }}{% endif %} · {{ event.starts_at|when }}</p>
+      </div>
+      {% if order.status == 'paid' %}<span class="pill pill-ok">{{ _('Payée', 'Paid') }}</span>
+      {% elif order.status == 'pending' %}<span class="pill pill-warn">{{ _('En attente de paiement', 'Awaiting payment') }}</span>
+      {% elif order.status == 'rejected' %}<span class="pill pill-bad">{{ _('Refusée', 'Declined') }}</span>
+      {% else %}<span class="pill pill-off">{{ _('Expirée', 'Expired') }}</span>{% endif %}
+    </div>
+  </div>
+</div>
+
+{% if order.status == 'paid' %}
+<div class="wrap section stack">
+  <div class="notice notice-ok" role="status"><strong>{{ _('Paiement confirmé.', 'Payment confirmed.') }}</strong> {{ _('Montre le code QR de chaque personne à l\'entrée. Chaque billet ne fonctionne qu\'une fois.', 'Show each person\'s QR code at the entrance. Each ticket works only once.') }}</div>
+  <div class="tickets-grid">
+    {% for t in tickets %}
+    <div class="ticket on-light">
+      <div class="ticket-top">
+        <span class="label-caps">{{ _('Billet', 'Ticket') }} {{ loop.index }}/{{ tickets|length }} · {{ t.category_name }}</span>
+        <h3>{{ event.title }}</h3>
+        <span class="muted">{{ event.city }} · {{ event.starts_at|when }}</span>
+      </div>
+      <div class="ticket-cut"></div>
+      <div class="ticket-bottom">
+        <div class="qr-box">{{ qrs[t.code]|safe }}</div>
+        <span class="mono small">{{ t.code }}</span>
+        {% if t.used_at %}<span class="pill pill-off">{{ _('Déjà utilisé', 'Already used') }}</span>{% endif %}
+        <div class="row no-print">
+          <a class="btn btn-line btn-sm" href="{{ url_for('public.ticket_page', code=t.code) }}">{{ _('Ouvrir', 'Open') }}</a>
+          <a class="btn btn-line btn-sm" href="{{ url_for('public.ticket_qr_png', code=t.code) }}" download="{{ t.code }}.png">{{ _('Image', 'Image') }}</a>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="small muted">{{ _('Garde cette page : tu peux y revenir à tout moment pour retrouver tes billets.', 'Keep this page: you can come back to it any time to find your tickets.') }}</p>
+</div>
+
+{% elif order.status == 'pending' %}
+<div class="wrap layout-2">
+  <div class="main">
+    <section class="panel" id="paiement">
+      <h2>{{ _('Comment payer par Orange Money', 'How to pay with Orange Money') }}</h2>
+      <ol class="steps-list">
+        <li>{{ _('Envoie exactement', 'Send exactly') }} <strong>{{ order.total|money(order.currency) }}</strong> {{ _('à ce numéro Orange Money :', 'to this Orange Money number:') }}</li>
+      </ol>
+      <div class="copy-field"><b>{{ om_number }}</b></div>
+      <ol class="steps-list" start="2">
+        <li>{{ _('Tu reçois un SMS de confirmation avec une référence de transaction.', 'You receive a confirmation SMS with a transaction reference.') }}</li>
+        <li>{{ _('Écris cette référence ci-dessous. Nous vérifions le paiement puis nous t\'envoyons tes billets.', 'Enter that reference below. We check the payment and send your tickets.') }}</li>
+      </ol>
+      <p class="small muted">{{ _('Écris aussi', 'Also write') }} <strong class="mono">{{ order.ref }}</strong> {{ _('dans le message du transfert si l\'application le permet.', 'in the transfer message if the app allows it.') }}</p>
+
+      {% if order.pay_submitted_at %}
+      <div class="notice notice-ok" role="status"><strong>{{ _('Référence reçue :', 'Reference received:') }} <span class="mono">{{ order.pay_reference }}</span></strong><br>{{ _('Nous vérifions ton paiement. Cette page se met à jour : actualise-la dans quelques minutes.', 'We are checking your payment. This page updates: refresh it in a few minutes.') }}</div>
+      <a class="btn btn-line" href="{{ url_for('public.order_page', token=order.token) }}">{{ _('Actualiser', 'Refresh') }}</a>
+      {% endif %}
+      {% if error == 'ref' %}<div class="notice notice-bad" role="alert">{{ _('Écris la référence reçue par SMS (4 caractères au moins).', 'Enter the reference from the SMS (at least 4 characters).') }}</div>{% endif %}
+
+      <form method="post" action="{{ url_for('public.submit_payment', token=order.token) }}" class="stack" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="reference">{{ _('Référence du paiement (SMS Orange Money)', 'Payment reference (Orange Money SMS)') }}</label>
+          <input type="text" id="reference" name="reference" maxlength="60" autocomplete="off" required value="{{ order.pay_reference }}">
+        </div>
+        <div class="field">
+          <label for="pay_phone">{{ _('Numéro qui a envoyé l\'argent (facultatif)', 'Number that sent the money (optional)') }}</label>
+          <input type="tel" id="pay_phone" name="pay_phone" autocomplete="tel" placeholder="+224 6XX XX XX XX" value="{{ order.pay_phone }}">
+        </div>
+        <button class="btn btn-gold" type="submit">{{ _('J\'ai payé', 'I have paid') }}</button>
+      </form>
+    </section>
+  </div>
+  <aside class="panel">
+    <h2>{{ _('Récapitulatif', 'Summary') }}</h2>
+    {% for l in lines %}<div class="sum-line"><span>{{ l.qty }} × {{ l.name }}</span><span class="num">{{ (l.qty * l.unit_price)|money(order.currency) }}</span></div>{% endfor %}
+    <div class="sum-line sum-total"><span>{{ _('Total', 'Total') }}</span><strong class="num">{{ order.total|money(order.currency) }}</strong></div>
+    <p class="small muted">{{ _('Places réservées jusqu\'au', 'Seats held until') }} {{ order.expires_at|utc }}.</p>
+    <p class="small muted">{{ _('Garde cette page : c\'est ici que tes billets apparaîtront.', 'Keep this page: your tickets will appear here.') }}</p>
+  </aside>
+</div>
+
+{% elif order.status == 'rejected' %}
+<div class="wrap section"><div class="notice notice-bad"><strong>{{ _('Cette commande a été refusée.', 'This order was declined.') }}</strong> {{ _('Le paiement n\'a pas pu être vérifié. Contacte l\'organisateur si tu penses qu\'il y a une erreur.', 'The payment could not be verified. Contact the organizer if you think this is a mistake.') }}</div></div>
+
+{% else %}
+<div class="wrap section stack">
+  <div class="notice notice-warn"><strong>{{ _('Le délai de paiement est dépassé.', 'The payment time limit has passed.') }}</strong> {{ _('Les places ont été remises en vente. Si tu as déjà payé, écris la référence ci-dessous : l\'organisateur pourra encore confirmer ta commande si des places restent.', 'The seats were released. If you already paid, enter the reference below: the organizer can still confirm your order if seats remain.') }}</div>
+  <form method="post" action="{{ url_for('public.submit_payment', token=order.token) }}" class="stack panel" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="reference">{{ _('Référence du paiement (SMS Orange Money)', 'Payment reference (Orange Money SMS)') }}</label>
+      <input type="text" id="reference" name="reference" maxlength="60" autocomplete="off" required value="{{ order.pay_reference }}">
+    </div>
+    <button class="btn btn-gold" type="submit">{{ _('J\'ai déjà payé', 'I already paid') }}</button>
+  </form>
+  <a class="btn btn-line" href="{{ url_for('public.event_page', slug=event.slug) }}">{{ _('Refaire une commande', 'Place a new order') }}</a>
+</div>
+{% endif %}
+{% endblock %}

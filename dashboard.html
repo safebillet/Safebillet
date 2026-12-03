@@ -1,0 +1,71 @@
+{% extends 'admin/base.html' %}
+{% set is_admin_page = true %}
+{% set nav = 'concerts' %}
+{% block title %}Mes concerts{% endblock %}
+{% block content %}
+<div class="section stack">
+  <div class="row between">
+    <div class="stack tight">
+      <h1>Mes concerts</h1>
+    </div>
+    <a class="btn btn-gold" href="{{ url_for('admin.event_new') }}">+ Nouveau concert</a>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><span class="muted small">Concerts publiés</span><b class="num">{{ summary.published }}</b></div>
+    <div class="stat"><span class="muted small">Billets vendus (publiés)</span><b class="num">{{ summary.sold }}</b></div>
+    <div class="stat"><span class="muted small">Places encore libres (publiés)</span><b class="num">{{ summary.left }}</b></div>
+    <div class="stat"><span class="muted small">Paiements à vérifier</span><b class="num">{{ summary.awaiting }}</b></div>
+  </div>
+
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Concert</th><th>Statut</th><th>Billets vendus</th><th>Entrées</th><th>Recettes</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      {% set e = r.event %}{% set s = r.stats %}
+      <tr>
+        <td>
+          <strong>{{ e.title }}</strong><br>
+          <span class="muted small">{{ e.city }} · {{ e.starts_at|when }}</span><br>
+          <span class="muted small">{% for c in s.categories %}{{ c.name }} {{ c.price|money(e.currency) }}{% if not loop.last %} · {% endif %}{% endfor %}</span>
+        </td>
+        <td>
+          {% if e.status == 'published' %}<span class="pill pill-ok">Publié</span>
+          {% elif e.status == 'closed' %}<span class="pill pill-warn">Fermé</span>
+          {% else %}<span class="pill pill-off">Brouillon</span>{% endif %}
+        </td>
+        <td>
+          <span class="num"><strong>{{ s.sold }}</strong> / {{ s.capacity }}</span><br>
+          <progress max="{{ s.capacity }}" value="{{ s.sold }}"></progress>
+        </td>
+        <td class="num">{{ s.used }} / {{ s.sold }}</td>
+        <td class="num">{{ s.revenue|money(e.currency) }}</td>
+        <td>
+          <div class="actions">
+            <a class="btn btn-line btn-sm" href="{{ url_for('admin.orders', event_id=e.id) }}">Commandes{% if r.awaiting %} ({{ r.awaiting }}){% endif %}</a>
+            <a class="btn btn-line btn-sm" href="{{ url_for('admin.event_edit', event_id=e.id) }}">Modifier</a>
+            {% if e.status == 'published' %}
+            <form class="inline-form" method="post" action="{{ url_for('admin.event_status', event_id=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="closed"><button class="link-btn" type="submit">Fermer la vente</button></form>
+            <a class="link-btn" href="{{ url_for('public.event_page', slug=e.slug) }}">Voir</a>
+            {% else %}
+            <form class="inline-form" method="post" action="{{ url_for('admin.event_status', event_id=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="status" value="published"><button class="link-btn" type="submit">Publier</button></form>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted">Un concert fermé disparaît de la vente, mais les billets déjà vendus restent valables à l'entrée.</p>
+  {% else %}
+  <div class="panel">
+    <strong>Tu n'as encore aucun concert.</strong>
+    <span class="muted">Crée ton premier concert : tu fixes les prix, le nombre de places et les modes de paiement.</span>
+    <div><a class="btn btn-gold" href="{{ url_for('admin.event_new') }}">Créer mon premier concert</a></div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

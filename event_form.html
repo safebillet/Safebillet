@@ -1,0 +1,136 @@
+{% extends 'admin/base.html' %}
+{% set is_admin_page = true %}
+{% set nav = 'concerts' %}
+{% block title %}{{ 'Modifier le concert' if event else 'Nouveau concert' }}{% endblock %}
+{% block content %}
+<div class="section stack">
+  <a class="small" href="{{ url_for('admin.dashboard') }}">← Mes concerts</a>
+  <h1>{{ 'Modifier le concert' if event else 'Nouveau concert' }}</h1>
+  {% if errors %}<div class="notice notice-bad" role="alert">Le formulaire contient des erreurs : corrige les champs signalés.</div>{% endif %}
+
+  <div class="layout-2">
+    <form class="main stack" method="post" enctype="multipart/form-data" id="event-form" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <fieldset>
+        <legend>Le concert</legend>
+        <div class="field">
+          <label for="title">Nom du concert</label>
+          <input type="text" id="title" name="title" maxlength="120" value="{{ values.title }}" placeholder="Nuit Afro-Fusion"{% if errors.title %} aria-invalid="true"{% endif %}>
+          {% if errors.title %}<span class="err">{{ errors.title }}</span>{% endif %}
+        </div>
+        <div class="fields-2">
+          <div class="field">
+            <label for="date">Date</label>
+            <input type="date" id="date" name="date" value="{{ values.date }}"{% if errors.date %} aria-invalid="true"{% endif %}>
+            {% if errors.date %}<span class="err">{{ errors.date }}</span>{% endif %}
+          </div>
+          <div class="field">
+            <label for="time">Heure</label>
+            <input type="time" id="time" name="time" value="{{ values.time }}">
+          </div>
+        </div>
+        <div class="fields-2">
+          <div class="field">
+            <label for="city">Ville</label>
+            <input type="text" id="city" name="city" maxlength="80" value="{{ values.city }}" placeholder="Conakry"{% if errors.city %} aria-invalid="true"{% endif %}>
+            {% if errors.city %}<span class="err">{{ errors.city }}</span>{% endif %}
+          </div>
+          <div class="field">
+            <label for="venue">Salle ou lieu</label>
+            <input type="text" id="venue" name="venue" maxlength="120" value="{{ values.venue }}" placeholder="Nom de la salle">
+            {% if errors.venue %}<span class="err">{{ errors.venue }}</span>{% endif %}
+          </div>
+        </div>
+        <div class="field">
+          <label for="description">Description</label>
+          <textarea id="description" name="description" rows="5" maxlength="4000" placeholder="Artistes, programme, conditions d'entrée...">{{ values.description }}</textarea>
+          {% if errors.description %}<span class="err">{{ errors.description }}</span>{% endif %}
+        </div>
+        <div class="field">
+          <label for="poster">Affiche</label>
+          <input type="file" id="poster" name="poster" accept="image/jpeg,image/png,image/webp">
+          <span class="hint">Image JPG ou PNG, 6 Mo maximum.</span>
+          {% if event and event.poster %}
+          <div class="row"><img src="{{ url_for('public.uploads', name=event.poster) }}" alt="Affiche actuelle" width="120">
+            <label class="row"><input type="checkbox" name="remove_poster" value="1"> Retirer l'affiche</label></div>
+          {% endif %}
+          {% if errors.poster %}<span class="err">{{ errors.poster }}</span>{% endif %}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Billets et prix</legend>
+        <div class="field" id="currency-field">
+          <label for="currency">Devise</label>
+          <select id="currency" name="currency"{% if locked_currency %} aria-describedby="currency-lock"{% endif %}>
+            {% for code, info in currencies.items() %}<option value="{{ code }}"{% if values.currency == code %} selected{% endif %}>{{ info.label }}</option>{% endfor %}
+          </select>
+          {% if locked_currency %}<span class="hint" id="currency-lock">La devise ne peut plus changer : des commandes existent déjà.</span>{% endif %}
+          {% if errors.currency %}<span class="err">{{ errors.currency }}</span>{% endif %}
+        </div>
+        <p class="small muted">Pour l'euro et le dollar, écris les centimes avec une virgule (ex. 25,50).</p>
+
+        <div class="stack" id="cats">
+          {% for c in cats %}
+          <div class="cat-row" data-cat>
+            <input type="hidden" name="cat_id" value="{{ c.id if c.id else '' }}">
+            <div class="row between"><strong>Catégorie</strong><button type="button" class="link-btn" data-remove>Supprimer</button></div>
+            <div class="cat-fields">
+              <div class="field"><label>Nom</label><input type="text" name="cat_name" maxlength="60" value="{{ c.name }}" placeholder="Standard, VIP, tarif réduit"></div>
+              <div class="field"><label>Prix par billet</label><input type="text" name="cat_price" inputmode="decimal" value="{{ c.price_text }}" placeholder="150000"></div>
+              <div class="field"><label>Nombre de places</label><input type="text" name="cat_capacity" inputmode="numeric" value="{{ c.cap_text }}" placeholder="300"></div>
+            </div>
+            {% if c.error %}<span class="err">{{ c.error }}</span>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% if errors.cats %}<p class="err">{{ errors.cats }}</p>{% endif %}
+        <div><button type="button" class="btn btn-line btn-sm" id="add-cat">+ Ajouter une catégorie</button></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Modes de paiement</legend>
+        <label class="choice"><input type="checkbox" name="pay_om" value="1"{% if values.pay_om %} checked{% endif %}><span>Orange Money<small>Le client envoie l'argent, puis tu confirmes la commande.</small></span></label>
+        <label class="choice{% if not visa_ok %} disabled{% endif %}"><input type="checkbox" name="pay_visa" value="1"{% if values.pay_visa and visa_ok %} checked{% endif %}{% if not visa_ok %} disabled{% endif %}><span>Carte Visa<small>{% if visa_ok %}Paiement en ligne via ton prestataire.{% else %}Pas encore disponible : il faut d'abord brancher un prestataire de paiement (voir le guide).{% endif %}</small></span></label>
+        {% if errors.pay %}<p class="err">{{ errors.pay }}</p>{% endif %}
+      </fieldset>
+
+      <div class="row">
+        <button class="btn btn-gold" type="submit">{{ 'Enregistrer' if event else 'Créer le concert (brouillon)' }}</button>
+        <a class="btn btn-line" href="{{ url_for('admin.dashboard') }}">Annuler</a>
+      </div>
+    </form>
+
+    <aside class="panel">
+      <h2>À savoir</h2>
+      <ul class="steps-list">
+        <li>Un nouveau concert est enregistré en <strong>brouillon</strong> : il n'est pas visible sur le site tant que tu ne l'as pas publié.</li>
+        <li>Si tu changes un prix, les commandes déjà passées gardent l'ancien prix.</li>
+        <li>Tu ne peux pas réduire le nombre de places en dessous des billets déjà vendus.</li>
+        {% if event %}
+        <li>
+          <form method="post" action="{{ url_for('admin.event_delete', event_id=event.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-danger btn-sm" type="submit" data-confirm="Supprimer définitivement ce concert ?">Supprimer ce concert</button>
+          </form>
+          <span class="small muted">Possible seulement s'il n'a aucune commande.</span>
+        </li>
+        {% endif %}
+      </ul>
+    </aside>
+  </div>
+</div>
+<template id="cat-template">
+  <div class="cat-row" data-cat>
+    <input type="hidden" name="cat_id" value="">
+    <div class="row between"><strong>Catégorie</strong><button type="button" class="link-btn" data-remove>Supprimer</button></div>
+    <div class="cat-fields">
+      <div class="field"><label>Nom</label><input type="text" name="cat_name" maxlength="60" placeholder="Standard, VIP, tarif réduit"></div>
+      <div class="field"><label>Prix par billet</label><input type="text" name="cat_price" inputmode="decimal" placeholder="150000"></div>
+      <div class="field"><label>Nombre de places</label><input type="text" name="cat_capacity" inputmode="numeric" placeholder="300"></div>
+    </div>
+  </div>
+</template>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='admin.js') }}" defer></script>{% endblock %}

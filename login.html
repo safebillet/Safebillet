@@ -1,0 +1,25 @@
+{% extends 'admin/base.html' %}
+{% set is_admin_page = false %}
+{% block title %}Connexion{% endblock %}
+{% block content %}
+<div class="login-box stack">
+  <h1>Connexion</h1>
+  {% if not configured %}
+  <div class="notice notice-warn" role="alert">
+    <strong>Aucun mot de passe n'est encore défini.</strong><br>
+    Sur l'hébergeur, ajoute la variable <span class="mono">ADMIN_PASSWORD</span> (au moins 10 caractères), puis relance le site.
+    En local, utilise la commande <span class="mono">python manage.py set-password</span>.
+  </div>
+  {% else %}
+  {% if error %}<div class="notice notice-bad" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="panel" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field">
+      <label for="password">Mot de passe organisateur</label>
+      <input type="password" id="password" name="password" autocomplete="current-password" required autofocus>
+    </div>
+    <button class="btn btn-brand" type="submit">Se connecter</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

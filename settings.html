@@ -1,0 +1,44 @@
+{% extends 'admin/base.html' %}
+{% set is_admin_page = true %}
+{% set nav = 'settings' %}
+{% block title %}Réglages{% endblock %}
+{% block content %}
+<div class="section stack">
+  <h1>Réglages</h1>
+  <div class="layout-2">
+    <div class="main stack">
+      <form method="post" class="panel" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="om">
+        <h2>Numéro Orange Money</h2>
+        <p class="muted">C'est le numéro affiché aux clients pour envoyer le paiement.</p>
+        <div class="field">
+          <label for="om_number">Numéro qui reçoit les paiements</label>
+          <input type="tel" id="om_number" name="om_number" value="{{ om_number }}" placeholder="+224 6XX XX XX XX"{% if errors.om_number %} aria-invalid="true"{% endif %}>
+          {% if errors.om_number %}<span class="err">{{ errors.om_number }}</span>{% endif %}
+        </div>
+        <div><button class="btn btn-brand" type="submit">Enregistrer le numéro</button></div>
+      </form>
+
+      <form method="post" class="panel" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="password">
+        <h2>Mot de passe organisateur</h2>
+        <div class="field"><label for="current">Mot de passe actuel</label><input type="password" id="current" name="current" autocomplete="current-password">{% if errors.current %}<span class="err">{{ errors.current }}</span>{% endif %}</div>
+        <div class="field"><label for="new">Nouveau mot de passe</label><input type="password" id="new" name="new" autocomplete="new-password"><span class="hint">10 caractères au moins.</span>{% if errors.new %}<span class="err">{{ errors.new }}</span>{% endif %}</div>
+        <div class="field"><label for="again">Nouveau mot de passe, encore une fois</label><input type="password" id="again" name="again" autocomplete="new-password">{% if errors.again %}<span class="err">{{ errors.again }}</span>{% endif %}</div>
+        <div><button class="btn btn-brand" type="submit">Changer le mot de passe</button></div>
+      </form>
+    </div>
+    <aside class="panel">
+      <h2>État du site</h2>
+      <div class="stack tight">
+        <div class="sum-line"><span>Adresse du site</span><strong class="small">{{ base_url }}</strong></div>
+        <div class="sum-line"><span>Envoi d'e-mails</span>{% if smtp_ok %}<span class="pill pill-ok">Actif</span>{% else %}<span class="pill pill-warn">Non configuré</span>{% endif %}</div>
+        <div class="sum-line"><span>Carte Visa</span>{% if visa_ok %}<span class="pill pill-ok">Active</span>{% else %}<span class="pill pill-off">Pas branchée</span>{% endif %}</div>
+      </div>
+      <p class="small muted">L'adresse du site, l'e-mail et la carte Visa se règlent dans les variables de l'hébergeur (voir le guide de mise en ligne).</p>
+    </aside>
+  </div>
+</div>
+{% endblock %}

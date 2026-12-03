@@ -1,0 +1,31 @@
+{% set loc = ticket.locale %}
+{% extends 'base.html' %}
+{% block title %}{{ _('Billet', 'Ticket') }} · {{ ticket.event_title }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex">{% endblock %}
+{% block body %}
+<div class="wrap section stack">
+  <div class="tickets-grid">
+    <div class="ticket on-light">
+      <div class="ticket-top">
+        <span class="label-caps">{{ _('Billet', 'Ticket') }} · {{ ticket.category_name }}</span>
+        <h3>{{ ticket.event_title }}</h3>
+        <span class="muted">{{ ticket.city }}{% if ticket.venue %} · {{ ticket.venue }}{% endif %}</span>
+        <span class="muted">{{ ticket.starts_at|when }}</span>
+      </div>
+      <div class="ticket-cut"></div>
+      <div class="ticket-bottom">
+        <div class="qr-box">{{ qr|safe }}</div>
+        <span class="mono small">{{ ticket.code }}</span>
+        <span class="muted small">{{ ticket.buyer_name }}</span>
+        {% if ticket.used_at %}<span class="pill pill-off">{{ _('Déjà utilisé', 'Already used') }}</span>
+        {% else %}<span class="pill pill-ok">{{ _('Valable', 'Valid') }}</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="row no-print">
+    <a class="btn btn-line" href="{{ url_for('public.ticket_qr_png', code=ticket.code) }}" download="{{ ticket.code }}.png">{{ _('Télécharger l\'image', 'Download image') }}</a>
+    <a class="btn btn-line" href="{{ url_for('public.index') }}">{{ _('Retour au site', 'Back to site') }}</a>
+  </div>
+  <p class="small muted">{{ _('Augmente la luminosité de ton écran avant le scan.', 'Turn up your screen brightness before scanning.') }}</p>
+</div>
+{% endblock %}

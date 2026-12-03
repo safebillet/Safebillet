@@ -1,0 +1,49 @@
+{% extends 'admin/base.html' %}
+{% set is_admin_page = true %}
+{% set nav = 'scan' %}
+{% block title %}Contrôle d'entrée{% endblock %}
+{% block content %}
+<div class="scan-wrap">
+  {% if events %}
+  <form method="get" class="field">
+    <label for="concert">Concert contrôlé</label>
+    <select id="concert" name="concert" data-autosubmit>
+      {% for e in events %}<option value="{{ e.id }}"{% if e.id == selected %} selected{% endif %}>{{ e.title }} · {{ e.starts_at|when }}</option>{% endfor %}
+    </select>
+  </form>
+
+  <div class="counter" aria-live="polite">
+    <div><b class="num" id="entered">{{ stats.used }}</b> <span class="muted">entrée(s) validée(s)</span></div>
+    <div class="muted">sur <span class="num" id="sold">{{ stats.sold }}</span> billets vendus</div>
+  </div>
+
+  <div class="viewfinder" id="viewfinder">
+    <video id="video" playsinline muted hidden></video>
+    <div class="frame" id="frame" hidden></div>
+    <div class="idle" id="idle">
+      <span>Place le code QR du billet dans le cadre.</span>
+      <button class="btn btn-gold" type="button" id="start">Activer la caméra</button>
+      <span class="small" id="cam-note"></span>
+    </div>
+  </div>
+
+  <div class="result idle" id="result" role="status" aria-live="assertive">
+    <strong>Prêt à scanner</strong>
+    <span>Le résultat s'affiche ici.</span>
+  </div>
+
+  <form id="manual" class="panel" novalidate>
+    <div class="field">
+      <label for="code">Saisir le code à la main</label>
+      <input type="text" id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="SB-XXXX-XXXX-XXXX-XXXX">
+      <span class="hint">Si la caméra ne marche pas, tape le code écrit sous le QR.</span>
+    </div>
+    <button class="btn btn-brand" type="submit">Valider ce code</button>
+  </form>
+  <input type="hidden" id="event-id" value="{{ selected }}">
+  {% else %}
+  <div class="panel"><strong>Aucun concert publié.</strong><span class="muted">Publie un concert pour contrôler ses billets.</span></div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='scan.js') }}" defer></script>{% endblock %}

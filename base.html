@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}Espace organisateur{% endblock %} · {{ site_name }}</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0B3B2C">
+<meta name="csrf" content="{{ csrf_token() }}">
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+{% block head %}{% endblock %}
+</head>
+<body>
+<header class="site-head">
+  <div class="wrap">
+    <div class="row">
+      <a class="brand" href="{{ url_for('admin.dashboard') }}">{% include '_logo.html' %}{{ site_name }}</a>
+      <span class="badge-admin">Espace organisateur</span>
+    </div>
+    {% if is_admin_page %}
+    <nav class="nav" aria-label="Navigation de l'espace organisateur">
+      <a href="{{ url_for('admin.dashboard') }}"{% if nav == 'concerts' %} aria-current="page"{% endif %}>Mes concerts</a>
+      <a href="{{ url_for('admin.scan') }}"{% if nav == 'scan' %} aria-current="page"{% endif %}>Contrôle d'entrée</a>
+      <a href="{{ url_for('admin.settings') }}"{% if nav == 'settings' %} aria-current="page"{% endif %}>Réglages</a>
+      <a href="{{ url_for('public.index') }}">Voir le site</a>
+      <form class="inline-form" method="post" action="{{ url_for('admin.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit">Déconnexion</button>
+      </form>
+    </nav>
+    {% endif %}
+  </div>
+</header>
+<main class="wrap">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+  <div class="flash" role="status">
+    {% for category, message in messages %}
+    <div class="notice notice-{{ {'ok': 'ok', 'error': 'bad', 'warn': 'warn'}.get(category, 'info') }}">{{ message }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
+  {% block content %}{% endblock %}
+</main>
+{% block scripts %}{% endblock %}
+</body>
+</html>

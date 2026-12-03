@@ -1,0 +1,36 @@
+{% extends 'admin/base.html' %}
+{% set is_admin_page = true %}
+{% set nav = 'concerts' %}
+{% block title %}Vente sur place · {{ event.title }}{% endblock %}
+{% block content %}
+<div class="section stack">
+  <a class="small" href="{{ url_for('admin.orders', event_id=event.id, filtre='payees') }}">← Commandes</a>
+  <h1>Vente sur place</h1>
+  <p class="muted">{{ event.title }} · {{ event.starts_at|when }}. Utilise cette page quand quelqu'un te paie en main propre (espèces ou Orange Money reçu devant toi). Les billets sont créés tout de suite.</p>
+  {% if errors.form %}<div class="notice notice-bad" role="alert">{{ errors.form }}</div>{% endif %}
+  <form method="post" class="stack panel" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <fieldset>
+      <legend>Billets</legend>
+      <div class="qty-list">
+        {% for c in cats %}
+        <div class="qty-row{% if c.left <= 0 %} soldout{% endif %}">
+          <div class="what"><strong>{{ c.name }}</strong><span class="muted small">{{ c.price|money(event.currency) }} · {{ c.left }} places libres</span></div>
+          <label class="sr-only" for="qty_{{ c.id }}">Nombre de billets {{ c.name }}</label>
+          <input type="number" id="qty_{{ c.id }}" name="qty_{{ c.id }}" min="0" max="{{ c.left }}" value="0"{% if c.left <= 0 %} disabled{% endif %}>
+        </div>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Client (facultatif)</legend>
+      <div class="field"><label for="name">Nom</label><input type="text" id="name" name="name" maxlength="100" placeholder="Vente sur place"></div>
+      <div class="fields-2">
+        <div class="field"><label for="phone">Téléphone / WhatsApp</label><input type="tel" id="phone" name="phone" placeholder="+224 6XX XX XX XX"></div>
+        <div class="field"><label for="email">E-mail</label><input type="email" id="email" name="email" maxlength="254"></div>
+      </div>
+    </fieldset>
+    <div><button class="btn btn-gold" type="submit">Enregistrer la vente et créer les billets</button></div>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+{% block title %}{{ event.title }} · {{ site_name }}{% endblock %}
+{% block description %}{{ event.title }} · {{ event.city }} · {{ event.starts_at|when }}{% endblock %}
+{% block body %}
+<section class="event-head">
+  <div class="wrap">
+    <div class="info">
+      <a href="{{ url_for('public.index') }}#concerts" class="small link-inherit">{{ _('← Tous les concerts', '← All concerts') }}</a>
+      <span class="eyebrow">{{ event.city }}{% if event.venue %} · {{ event.venue }}{% endif %}</span>
+      <h1>{{ event.title }}</h1>
+      <p class="lead-muted">{{ event.starts_at|when }}</p>
+    </div>
+    {% if event.poster %}<div class="poster"><img src="{{ url_for('public.uploads', name=event.poster) }}" alt="{{ _('Affiche', 'Poster') }} {{ event.title }}"></div>{% endif %}
+  </div>
+</section>
+
+<div class="wrap layout-2">
+  <div class="main">
+    {% if event.description %}
+    <section class="stack"><h2>{{ _('À propos', 'About') }}</h2><p class="pre-line readable">{{ event.description }}</p></section>
+    {% endif %}
+
+    {% if on_sale %}
+    <form method="post" action="{{ url_for('public.place_order', slug=event.slug) }}" class="stack" id="achat" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="trap" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+      {% if errors.form %}<div class="notice notice-bad" role="alert">{{ errors.form }}</div>{% endif %}
+
+      <fieldset>
+        <legend>{{ _('Tes billets', 'Your tickets') }}</legend>
+        <div class="qty-list">
+          {% for c in cats %}
+          <div class="qty-row{% if c.left <= 0 %} soldout{% endif %}">
+            <div class="what"><strong>{{ c.name }}</strong><span class="muted small">{{ c.price|money(event.currency) }} · {% if c.left > 0 %}{{ c.left }} {{ _('places disponibles', 'seats left') }}{% else %}{{ _('Complet', 'Sold out') }}{% endif %}</span></div>
+            <label class="sr-only" for="qty_{{ c.id }}">{{ _('Nombre de billets', 'Number of tickets') }} {{ c.name }}</label>
+            <input type="number" id="qty_{{ c.id }}" name="qty_{{ c.id }}" min="0" max="{{ [c.left, max_tickets]|min }}" inputmode="numeric" value="{{ form.get('qty_' ~ c.id, 0) if form else 0 }}"{% if c.left <= 0 %} disabled{% endif %} data-price="{{ c.price }}">
+          </div>
+          {% endfor %}
+        </div>
+        <p class="small muted">{{ _('Maximum', 'Maximum') }} {{ max_tickets }} {{ _('billets par commande.', 'tickets per order.') }}</p>
+        {% if errors.qty %}<p class="err" role="alert">{{ errors.qty }}</p>{% endif %}
+      </fieldset>
+
+      <fieldset>
+        <legend>{{ _('Tes coordonnées', 'Your details') }}</legend>
+        <div class="field">
+          <label for="name">{{ _('Nom complet', 'Full name') }}</label>
+          <input type="text" id="name" name="name" autocomplete="name" required maxlength="100" value="{{ form.get('name', '') if form else '' }}"{% if errors.name %} aria-invalid="true"{% endif %}>
+          {% if errors.name %}<span class="err" role="alert">{{ errors.name }}</span>{% endif %}
+        </div>
+        <div class="fields-2">
+          <div class="field">
+            <label for="phone">{{ _('Téléphone / WhatsApp', 'Phone / WhatsApp') }}</label>
+            <input type="tel" id="phone" name="phone" autocomplete="tel" placeholder="+224 6XX XX XX XX" value="{{ form.get('phone', '') if form else '' }}"{% if errors.phone %} aria-invalid="true"{% endif %}>
+            {% if errors.phone %}<span class="err" role="alert">{{ errors.phone }}</span>{% endif %}
+          </div>
+          <div class="field">
+            <label for="email">{{ _('E-mail (facultatif)', 'E-mail (optional)') }}</label>
+            <input type="email" id="email" name="email" autocomplete="email" maxlength="254" placeholder="nom@exemple.com" value="{{ form.get('email', '') if form else '' }}"{% if errors.email %} aria-invalid="true"{% endif %}>
+            {% if errors.email %}<span class="err" role="alert">{{ errors.email }}</span>{% endif %}
+          </div>
+        </div>
+        <p class="small muted">{{ _('Ton billet te sera envoyé sur ce numéro (WhatsApp) ou à cette adresse. Garde aussi la page de ta commande.', 'Your ticket will be sent to this number (WhatsApp) or address. Also keep your order page.') }}</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>{{ _('Paiement', 'Payment') }}</legend>
+        {% if event.pay_om %}
+        <label class="choice"><input type="radio" name="method" value="om" checked><span>Orange Money<small>{{ _('Tu envoies le montant, puis tu donnes la référence.', 'You send the amount, then enter the reference.') }}</small></span></label>
+        {% endif %}
+        {% if event.pay_visa %}
+        <label class="choice{% if not visa_ok %} disabled{% endif %}"><input type="radio" name="method" value="visa"{% if not visa_ok %} disabled{% endif %}><span>{{ _('Carte Visa', 'Visa card') }}<small>{% if visa_ok %}{{ _('Paiement sécurisé en ligne.', 'Secure online payment.') }}{% else %}{{ _('Bientôt disponible.', 'Coming soon.') }}{% endif %}</small></span></label>
+        {% endif %}
+        {% if errors.method %}<p class="err" role="alert">{{ errors.method }}</p>{% endif %}
+      </fieldset>
+
+      <div class="row between">
+        <div class="sum-line grow"><span class="muted">{{ _('Total', 'Total') }}</span> <strong class="num" id="total" data-currency="{{ event.currency }}">&nbsp;</strong></div>
+        <button class="btn btn-gold" type="submit">{{ _('Commander', 'Place order') }}</button>
+      </div>
+      <p class="small muted">{{ _('Les places sont réservées pendant', 'Seats are held for') }} 12 h {{ _('après la commande, le temps de payer.', 'after you order, while you pay.') }}</p>
+    </form>
+    {% else %}
+    <div class="notice notice-warn"><strong>{{ _('La vente est terminée pour ce concert.', 'Sales are closed for this concert.') }}</strong> {{ _('Il n\'y a plus de billets disponibles en ligne.', 'No tickets are available online any more.') }}</div>
+    {% endif %}
+  </div>
+
+  <aside class="panel">
+    <h2>{{ _('Infos pratiques', 'Practical info') }}</h2>
+    <div class="stack tight">
+      <div><span class="label-caps">{{ _('Date', 'Date') }}</span><br>{{ event.starts_at|when }}</div>
+      <div><span class="label-caps">{{ _('Lieu', 'Venue') }}</span><br>{{ event.venue or event.city }}{% if event.venue %}, {{ event.city }}{% endif %}</div>
+      <div><span class="label-caps">{{ _('Tarifs', 'Prices') }}</span><br>
+        {% for c in cats %}{{ c.name }} : {{ c.price|money(event.currency) }}{% if not loop.last %}<br>{% endif %}{% endfor %}
+      </div>
+    </div>
+    <p class="small muted">{{ _('Ton billet porte un code QR unique. Il est valable pour une seule entrée.', 'Your ticket carries a unique QR code. It is valid for a single entry.') }}</p>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='buy.js') }}" defer></script>{% endblock %}
